@@ -2,6 +2,9 @@
 
 ## Next version
 
+- Documented uploading files into any model's own file fields (a person's
+  photo), not just plugins and cabinet, and tested it.
+
 ## 0.5.1 (2026-11-19)
 
 - Writes reject unknown keys in the body (`"Unknown key."`) instead of

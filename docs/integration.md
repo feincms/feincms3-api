@@ -103,6 +103,13 @@ Every resource takes these arguments:
   a new page is published.
 - `admin_site=`: the admin site to take the `ModelAdmin` from.
 
+Models with files of their own (a person's photo, a download's PDF) need
+nothing extra: every `FileField` and `ImageField` of the admin form takes
+files uploaded to `/uploads/` (`{"photo": {"upload": "<id>"}}`), validated
+and stored by the form and the field as in the admin. A form field for
+files which doesn't subclass Django's `forms.FileField` needs a codec (see
+[Custom form fields](#custom-form-fields)), or it's listed as excluded.
+
 ## Checking what's exposed
 
 Check this before the API goes live, and again whenever models or admins

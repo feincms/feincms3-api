@@ -89,6 +89,16 @@ f3api batch subtree.json --apply   # several writes in one transaction
 
 In a batch, operations without an `etag` get the one last read.
 
+Files are uploaded first and then named in a write. What `upload` prints
+can be used as the field's value as it is:
+
+```bash
+photo=$(f3api upload anna.jpg)
+f3api create people.person --apply <<EOF
+{"fields": {"name": "Anna", "photo": $photo}}
+EOF
+```
+
 ## Skills
 
 The CLI brings [Claude Code](https://claude.com/claude-code) skills using

@@ -610,6 +610,24 @@ written the same way, in two steps, so every endpoint but one stays JSON:
    checks, django-imagefield's processing) and the field's `upload_to`
    decides where it ends up.
 
+Any exposed model takes uploads this way: a `FileField` or `ImageField`
+(subclasses included) in its admin form is all it needs, nothing is
+registered for it. A person with a photo of its own is created with
+
+```
+POST /uploads/                      file=anna.jpg
+→ {"upload": "3f6c…", "name": "anna.jpg", "size": 48213, "expires_at": …}
+
+POST /resources/people.person/
+{"fields": {"name": "Anna", "photo": {"upload": "3f6c…"}}}
+```
+
+The write only looks at `upload`, so the upload's response can be given as
+it is. A cabinet file takes one step more, since the object refers to a
+file rather than having one: the upload becomes a `cabinet.file` (see
+below), and the object names that (`{"portrait": {"type": "cabinet.file",
+"id": 412}}`).
+
 On read, a file field is `{"name", "url"}` or `null`. On write, leaving the
 field out keeps the file, `null` clears it where the field is optional.
 Writing back what was read (`{"name", "url"}`) keeps it too, so a read,

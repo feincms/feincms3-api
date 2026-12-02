@@ -143,6 +143,8 @@ class Person(models.Model):
     portrait = CabinetForeignKey(
         on_delete=models.PROTECT, blank=True, null=True, related_name="+"
     )
+    # A file of its own, next to the cabinet file above
+    photo = models.ImageField(upload_to="people/", blank=True)
     links = models.JSONField(blank=True, default=dict)
 
     def __str__(self):

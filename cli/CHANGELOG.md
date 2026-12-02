@@ -2,6 +2,8 @@
 
 ## Next version
 
+- Documented using `f3api upload`'s output in a write.
+
 ## 0.5.1 (2026-11-19)
 
 - The translate skill spells out that a translated page needs a parent in

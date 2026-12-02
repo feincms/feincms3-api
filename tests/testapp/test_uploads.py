@@ -10,11 +10,12 @@ from django.test import override_settings
 from django.utils import timezone
 
 from feincms3_api.models import Upload
-from testapp.models import Download
+from testapp.models import Download, Person
+from testapp.test_cabinet import png
 from testapp.test_write import WriteTestCase
 
 
-class UploadTest(WriteTestCase):
+class UploadTestCase(WriteTestCase):
     def setUp(self):
         super().setUp()
         # A storage of its own, so that what's left in it is this test's
@@ -31,6 +32,8 @@ class UploadTest(WriteTestCase):
         self.assertEqual(response.status_code, 201, response.content)
         return response.json()
 
+
+class UploadTest(UploadTestCase):
     def put_download(self, file, **params):
         path = f"resources/testapp.page/{self.angebot.pk}/"
         return self.send(
@@ -186,3 +189,70 @@ class UploadTest(WriteTestCase):
             "/api/uploads/", {"file": SimpleUploadedFile("a.txt", b"a")}
         )
         self.assertEqual(response.status_code, 401)
+
+
+class ObjectUploadTest(UploadTestCase):
+    """A file field of an object's own, not a plugin's or cabinet's"""
+
+    def upload_photo(self, name="anna.png"):
+        return self.upload(name=name, content=png())["upload"]
+
+    def test_create_with_photo(self):
+        # The upload's response as is, as `f3api upload` prints it
+        upload = self.upload(name="anna.png", content=png())
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.send(
+                "post",
+                "resources/testapp.person/",
+                {"fields": {"name": "Anna", "photo": upload}},
+            )
+        self.assertEqual(response.status_code, 201, response.content)
+        person = Person.objects.get(name="Anna")
+        self.assertTrue(person.photo.name.startswith("people/anna"))
+        self.assertEqual((person.photo.width, person.photo.height), (40, 20))
+        photo = response.json()["fields"]["photo"]
+        self.assertEqual(photo["name"], person.photo.name)
+        self.assertTrue(photo["url"].endswith(person.photo.url))
+        self.assertFalse(Upload.objects.exists())
+
+    def test_replace_keep_and_clear(self):
+        person = Person.objects.create(name="Anna")
+        path = f"resources/testapp.person/{person.pk}/"
+
+        def patch(fields):
+            with self.captureOnCommitCallbacks(execute=True):
+                return self.send(
+                    "patch", path, {"fields": fields}, etag=self.etag(path)
+                )
+
+        response = patch({"photo": {"upload": self.upload_photo("neu.png")}})
+        self.assertEqual(response.status_code, 200, response.content)
+        person.refresh_from_db()
+        self.assertTrue(person.photo.name.startswith("people/neu"))
+
+        # Left out or written back as read, the photo stays
+        response = patch({"name": "Anna B."})
+        self.assertEqual(response.status_code, 200, response.content)
+        response = patch({"photo": response.json()["fields"]["photo"]})
+        self.assertEqual(response.status_code, 200, response.content)
+        person.refresh_from_db()
+        self.assertTrue(person.photo.name.startswith("people/neu"))
+
+        # The field is optional, so null clears it
+        response = patch({"photo": None})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()["fields"]["photo"])
+        person.refresh_from_db()
+        self.assertFalse(person.photo)
+
+    def test_not_an_image(self):
+        upload = self.upload(name="anna.png", content=b"no image")["upload"]
+        response = self.send(
+            "post",
+            "resources/testapp.person/",
+            {"fields": {"name": "Anna", "photo": {"upload": upload}}},
+        )
+        # The form's own validation, and the upload stays for another try
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["errors"][0]["path"], "fields.photo")
+        self.assertTrue(Upload.objects.exists())

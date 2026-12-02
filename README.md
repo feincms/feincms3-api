@@ -145,9 +145,19 @@ curl -X PUT -H "$AUTH" -H 'If-Match: "9f2c…"' -H "Content-Type: application/js
 anything they do outside the database (sending mail, calling other APIs,
 writing files) happens in a dry run too.
 
-Files are uploaded first (`POST /uploads/`, multipart) and then named in a
-write as `{"upload": "<id>"}`. Changes appear in the admin's history,
-marked "(Through the API.)".
+Files are uploaded first (`POST /uploads/`, the only multipart endpoint)
+and then named in a write as `{"upload": "<id>"}`, for the file fields of
+any model, plugin or cabinet file:
+
+```bash
+curl -H "$AUTH" -F file=@anna.jpg $API/uploads/
+# {"upload": "3f6c…", "name": "anna.jpg", "size": 48213, "expires_at": "…"}
+curl -X POST -H "$AUTH" -H "Content-Type: application/json" \
+  "$API/resources/people.person/" \
+  -d '{"fields": {"name": "Anna", "photo": {"upload": "3f6c…"}}}'
+```
+
+Changes appear in the admin's history, marked "(Through the API.)".
 
 ## Credits
 
