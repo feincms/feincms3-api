@@ -1,5 +1,6 @@
 from content_editor.admin import ContentEditor, ContentEditorInline, deny_regions
 from django.contrib import admin
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 from django_json_schema_editor.plugins import JSONPluginInline
@@ -88,6 +89,16 @@ class TrainingAdmin(admin.ModelAdmin):
 
 admin.site.register(models.Tag)
 admin.site.register(models.Person)
+
+
+@admin.register(models.Bookmark)
+class BookmarkAdmin(admin.ModelAdmin):
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "content_type":
+            kwargs["queryset"] = ContentType.objects.filter(
+                app_label="testapp", model__in=["article", "page"]
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(models.Form)

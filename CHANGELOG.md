@@ -2,6 +2,13 @@
 
 ## Next version
 
+- Generic foreign keys (a content type and an object id, both in the admin
+  form, e.g. the target of feincms3's redirects) are one reference named
+  after the `GenericForeignKey`, `{"type": "pages.page", "id": 17}`,
+  instead of a bare content type id and a string, without any setup. The types it may point
+  to are those of the content type field's queryset, so limit it in the
+  admin (`formfield_for_foreignkey`); `?expand=references` describes the
+  target, and errors of either field are reported at the reference.
 - Documented uploading files into any model's own file fields (a person's
   photo), not just plugins and cabinet, and tested it.
 

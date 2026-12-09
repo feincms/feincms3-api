@@ -2,6 +2,9 @@ from cabinet.fields import CabinetForeignKey
 from content_editor.models import Region, create_plugin_base
 from django import forms as django_forms
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.db import models
 from django_json_schema_editor.plugins import JSONPluginBase
 from django_prose_editor.fields import ProseEditorField
@@ -176,6 +179,24 @@ class Session(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Bookmark(models.Model):
+    """A generic foreign key, as feincms3.redirects has one"""
+
+    title = models.CharField(max_length=200)
+    content_type = models.ForeignKey(
+        ContentType, on_delete=models.CASCADE, blank=True, null=True
+    )
+    object_id = models.CharField(max_length=255, blank=True)
+    target = GenericForeignKey("content_type", "object_id")
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if self.content_type and not self.target:
+            raise ValidationError({"object_id": "The target doesn't exist."})
 
 
 # Plugins ####################################################################

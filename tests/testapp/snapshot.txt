@@ -27,6 +27,9 @@ testapp.articlebutton (plugin of testapp.article)
   button_page: ref testapp.page
 testapp.articlerichtext (plugin of testapp.article)
   text: html
+testapp.bookmark (resource)
+  title: text
+  target: generic ref testapp.article, testapp.page
 testapp.button (plugin of testapp.page)
   button_label: text
   style: choice

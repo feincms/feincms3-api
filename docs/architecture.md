@@ -85,7 +85,13 @@ shows), `check()` (problems which don't stop saving, in `meta.warnings`),
 are. The default `FormAdapter` takes the admin form's fields and runs each
 through its codec: `to_wire()` for reading, `form_data()` for writing (the
 current values with the wire values decoded over them), `json_schema()` for
-the schema. Projects register an adapter per type only to change the shape.
+the schema. It changes one shape by itself, for every type: a generic
+foreign key's content type and object id fields become one reference.
+`fields()` puts a `codecs.GenericReferenceField` in their place, an
+internal stand-in which only carries what the codec needs (projects don't
+use it, and the admin's forms never see it), and `form_data()` writes the
+reference back as the two fields. Projects register an adapter per type
+only to change the shape.
 Codecs decide one field; an adapter decides a type's `fields` as a whole,
 which is where a project goes when the admin form is a poor wire shape:
 fields grouped into one object, a list or JSON stored in a `TextField`,

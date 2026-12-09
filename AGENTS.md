@@ -38,8 +38,9 @@
   a stub, an entry in `PAGES` in `docs/conf.py` and in the toctree of
   `docs/index.md`.
 - `tests/testapp/snapshot.txt`: the `f3api_schema` output for the test app;
-  regenerate it with `.venv/bin/python tests/manage.py f3api_schema
-  testapp.content_api.content_api > tests/testapp/snapshot.txt` and look at
+  regenerate it with `UPDATE_SNAPSHOT=1 .venv/bin/python tests/manage.py
+  test testapp.test_api.SchemaTest.test_snapshot` (the schema needs the
+  test database: generic references read the content types) and look at
   the diff.
 - `cli/`: `feincms3-api-cli` (command `f3api`, also `feincms3-api-cli` for `uvx`), a separate package with its
   own `pyproject.toml` (click and rich), talking HTTP. Its tests are

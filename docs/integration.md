@@ -110,6 +110,14 @@ and stored by the form and the field as in the admin. A form field for
 files which doesn't subclass Django's `forms.FileField` needs a codec (see
 [Custom form fields](#custom-form-fields)), or it's listed as excluded.
 
+Generic foreign keys need no setup either (feincms3's redirects point to
+an object through a content type and an object id). Wherever both fields
+are in the admin form, the API shows one reference instead of the two,
+named after the `GenericForeignKey`: `{"type": "pages.page", "id": 17}`.
+It may point to the types in the content type field's queryset, so limit
+that in the admin's `formfield_for_foreignkey()`, as feincms3's
+`RedirectAdmin` does; otherwise the schema lists every model.
+
 ## Checking what's exposed
 
 Check this before the API goes live, and again whenever models or admins

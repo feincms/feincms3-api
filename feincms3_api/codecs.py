@@ -13,7 +13,7 @@ import datetime as dt
 import decimal
 
 from django import forms
-from django.core.exceptions import FieldDoesNotExist
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db import models
 from feincms3.plugins import html as html_plugin
 
@@ -387,6 +387,95 @@ class ModelMultipleChoiceCodec(Codec):
         }
 
 
+class GenericReferenceField(forms.Field):
+    """
+    A generic foreign key: the admin form's content type and object id
+    fields, which the API exposes as one reference
+
+    Not a field of the admin's forms; the form adapter puts it in place of
+    the two fields. The content type field's queryset says which types the
+    reference may point to.
+    """
+
+    def __init__(self, generic_foreign_key, content_type_field, **kwargs):
+        self.ct_field = generic_foreign_key.ct_field
+        self.fk_field = generic_foreign_key.fk_field
+        self.content_type_field = content_type_field
+        kwargs.setdefault("required", content_type_field.required)
+        kwargs.setdefault("label", generic_foreign_key.name.replace("_", " "))
+        super().__init__(**kwargs)
+
+    def models(self):
+        """The models which may be referenced"""
+        return sorted(
+            (
+                model
+                for ct in self.content_type_field.queryset
+                if (model := ct.model_class()) is not None
+            ),
+            key=label,
+        )
+
+    def value_from_object(self, instance):
+        """``(content type id, object id)`` of an instance"""
+        if instance is None:
+            return None, ""
+        return (
+            getattr(instance, f"{self.ct_field}_id", None),
+            getattr(instance, self.fk_field, ""),
+        )
+
+
+class GenericReferenceCodec(Codec):
+    """
+    ``{"type", "id"}`` of the referenced object, of one of several types;
+    written as form data for both form fields
+    """
+
+    def to_wire(self, value, field):
+        from django.contrib.contenttypes.models import ContentType  # noqa: PLC0415
+
+        ct_id, object_id = value or (None, "")
+        if not ct_id or object_id in {None, ""}:
+            return None
+        model = ContentType.objects.get_for_id(ct_id).model_class()
+        if model is None:
+            return None
+        try:
+            pk = model._meta.pk.to_python(object_id)
+        except ValidationError:
+            pk = object_id
+        return reference(pk, model)
+
+    def references(self, value, field):
+        return [(value["type"], value["id"])] if isinstance(value, dict) else []
+
+    def from_wire(self, value, field):
+        from django.contrib.contenttypes.models import ContentType  # noqa: PLC0415
+
+        form_field = field.form_field
+        if value is None:
+            return {form_field.ct_field: None, form_field.fk_field: ""}
+        models_by_label = {label(model): model for model in form_field.models()}
+        if not isinstance(value, dict) or "id" not in value:
+            raise WireError('Expected a reference: {"type", "id"}.')
+        if (model := models_by_label.get(value.get("type"))) is None:
+            raise WireError(f"Expected a reference to {', '.join(models_by_label)}.")
+        return {
+            form_field.ct_field: ContentType.objects.get_for_model(model).pk,
+            form_field.fk_field: str(value["id"]),
+        }
+
+    def json_schema(self, field):
+        labels = [label(model) for model in field.form_field.models()]
+        return {
+            "type": ["object", "null"] if not field.form_field.required else "object",
+            "properties": {"type": {"enum": labels}, "id": {}},
+            "required": ["type", "id"],
+            REF: labels,
+        }
+
+
 @dataclasses.dataclass(frozen=True)
 class UploadRef:
     """``{"upload": id}``, resolved against the user's uploads when binding"""
@@ -518,6 +607,7 @@ codecs.register(forms.ChoiceField, ChoiceCodec())
 codecs.register(forms.MultipleChoiceField, MultipleChoiceCodec())
 codecs.register(forms.ModelChoiceField, ModelChoiceCodec())
 codecs.register(forms.ModelMultipleChoiceField, ModelMultipleChoiceCodec())
+codecs.register(GenericReferenceField, GenericReferenceCodec())
 codecs.register(forms.JSONField, JSONCodec())
 codecs.register(forms.FileField, FileCodec())
 if ProseEditorFormField is not None:
@@ -530,6 +620,7 @@ __all__ = [
     "Codec",
     "CodecRegistry",
     "Field",
+    "GenericReferenceField",
     "codecs",
     "label",
     "reference",

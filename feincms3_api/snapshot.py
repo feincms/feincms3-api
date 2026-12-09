@@ -98,7 +98,9 @@ def _describe_one(schema):
     if schema.get("x-feincms3-file"):
         return "file"
     if REF in schema:
-        return f"ref {schema[REF]}"
+        if isinstance(refs := schema[REF], list):
+            return f"generic ref {', '.join(refs)}"
+        return f"ref {refs}"
     if schema.get("type") == "array" and REF in schema.get("items", {}):
         return f"refs {schema['items'][REF]}"
     if KIND in schema:

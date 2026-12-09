@@ -239,6 +239,13 @@ One object, as `GET /resources/pages.page/17/` returns it:
   django-json-schema-editor data (`format: foreign_key`) stay bare ids, as
   stored; the schema marks them (`x-feincms3-ref`) where the plugin's
   `foreign_key_paths` say where they are.
+- **Generic references:** a `GenericForeignKey` whose content type and
+  object id fields are both in the admin form is one field, named after
+  it, instead of the two: `{"type": "pages.page", "id": 17}` or `null`.
+  The admin decides where it may point, through the content type field's
+  queryset; the schema lists those types (`enum`, and `x-feincms3-ref` as
+  a list). A bare id isn't accepted, since the type isn't implied. The
+  form still gets the two fields, and their errors are the reference's.
 - **`?expand=references`** (detail, list, `find/`, plugin) adds
   `meta.references`, `{type: {id: description}}` of every reference in the
   object's fields, plugins and inlines, JSON data included, so a reader
@@ -284,6 +291,7 @@ codec without being registered.
 | `DecimalField` | string, to keep the precision | `format: decimal` |
 | date, time, date and time, duration fields | ISO 8601 string | `format` |
 | `ModelChoiceField`, `ModelMultipleChoiceField` (cabinet's `CabinetForeignKey` included) | reference(s) | the target type (`x-feincms3-ref`), nullable |
+| a `GenericForeignKey`'s content type and object id fields | one reference | the target types (`x-feincms3-ref` as a list), nullable |
 | django-prose-editor field | HTML string | `contentMediaType: text/html`; the allowed markup (`x-feincms3-html`) |
 | django-json-schema-editor `JSONEditorField` | the JSON value | the field's own schema with kinds; its foreign keys marked as references |
 | `JSONField` | the JSON value | none |

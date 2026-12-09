@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -407,6 +408,8 @@ class SchemaTest(APITestCase):
     def test_snapshot(self):
         out = io.StringIO()
         call_command("f3api_schema", "testapp.content_api.content_api", stdout=out)
+        if os.environ.get("UPDATE_SNAPSHOT"):
+            SNAPSHOT.write_text(out.getvalue())
         self.assertEqual(out.getvalue(), SNAPSHOT.read_text())
 
 

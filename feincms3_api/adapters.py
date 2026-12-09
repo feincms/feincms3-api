@@ -11,11 +11,18 @@ import dataclasses
 import re
 
 from django import forms
+from django.apps import apps
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db import models, transaction
 
 from feincms3_api import stored
-from feincms3_api.codecs import KIND, Field, UploadRef, codecs as default_codecs
+from feincms3_api.codecs import (
+    KIND,
+    Field,
+    GenericReferenceField,
+    UploadRef,
+    codecs as default_codecs,
+)
 from feincms3_api.conf import excluded_paths, kind_paths
 from feincms3_api.errors import WireError
 from feincms3_api.paths import iter_path, tokens
@@ -73,6 +80,24 @@ def current_data(form):
     return data
 
 
+def generic_foreign_keys(model, form_fields):
+    """
+    The generic foreign keys of ``model`` whose content type and object id
+    fields are both among ``form_fields``
+    """
+    if not apps.is_installed("django.contrib.contenttypes"):
+        return []
+    from django.contrib.contenttypes.fields import GenericForeignKey  # noqa: PLC0415
+
+    return [
+        field
+        for field in model._meta.private_fields
+        if isinstance(field, GenericForeignKey)
+        and isinstance(form_fields.get(field.ct_field), forms.ModelChoiceField)
+        and field.fk_field in form_fields
+    ]
+
+
 def prepare_form(form, context, *, keep=()):
     """
     Make a bound form take the API's data: fields the API sets itself (e.g.
@@ -84,13 +109,22 @@ def prepare_form(form, context, *, keep=()):
             form.fields.pop(name, None)
     for form_field in form.fields.values():
         form_field.widget = RawWidget()
+    # Errors of a generic foreign key's fields are the reference's
+    form.api_error_names = {
+        name: gfk.name
+        for gfk in generic_foreign_keys(context.model, form.fields)
+        for name in (gfk.ct_field, gfk.fk_field)
+    }
 
 
 def form_errors(form, path):
     """A bound form's errors as ``[{"path", "message"}]``"""
+    names = getattr(form, "api_error_names", {})
     return [
         {
-            "path": path if name == forms.forms.NON_FIELD_ERRORS else f"{path}.{name}",
+            "path": path
+            if name == forms.forms.NON_FIELD_ERRORS
+            else f"{path}.{names.get(name, name)}",
             "message": str(message),
         }
         for name, messages in form.errors.items()
@@ -139,9 +173,28 @@ class FormAdapter:
         exclude = context.exclude | {
             path for path in context.excluded_paths if len(tokens(path)) == 1
         }
+        base_fields = {
+            name: form_field
+            for name, form_field in context.form_class.base_fields.items()
+            if name not in exclude
+        }
+        # A generic foreign key is one reference, where its content type is
+        generic = {}
+        for gfk in generic_foreign_keys(context.model, base_fields):
+            generic[gfk.ct_field] = gfk
+            generic[gfk.fk_field] = None
         fields, excluded = [], {}
-        for name, form_field in context.form_class.base_fields.items():
-            if name in exclude:
+        for name, form_field in base_fields.items():
+            if name in generic:
+                if gfk := generic[name]:
+                    fields.append(
+                        Field(
+                            gfk.name,
+                            GenericReferenceField(gfk, form_field),
+                            context.model,
+                            read_only=name in context.read_only,
+                        )
+                    )
                 continue
             if context.codecs.lookup(form_field) is None:
                 excluded[name] = f"no codec for {type(form_field).__name__}"
@@ -167,7 +220,9 @@ class FormAdapter:
         form = context.form_class(instance=obj) if obj is not None else None
         data = {}
         for field in fields:
-            if field.read_only and field.model_field is not None:
+            if isinstance(field.form_field, GenericReferenceField):
+                value = field.form_field.value_from_object(obj)
+            elif field.read_only and field.model_field is not None:
                 value = field.model_field.value_from_object(obj)
             else:
                 value = form.get_initial_for_field(field.form_field, field.name)
@@ -210,9 +265,15 @@ class FormAdapter:
                     errors.append({"path": field_path, "message": "Read-only."})
             else:
                 try:
-                    data[name] = self.decode(context, field, value, data.get(name))
+                    decoded = self.decode(context, field, value, data.get(name))
                 except WireError as exc:
                     errors.append({"path": field_path, "message": str(exc)})
+                else:
+                    if isinstance(field.form_field, GenericReferenceField):
+                        # The content type and the object id
+                        data.update(decoded)
+                    else:
+                        data[name] = decoded
 
         # JSON as the admin's textarea sends it: the form fields take {}
         # and [] for empty (None) and parse strings as JSON
