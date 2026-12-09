@@ -2,6 +2,8 @@
 
 ## Next version
 
+## 0.6 (2026-12-09)
+
 - Generic foreign keys (a content type and an object id, both in the admin
   form, e.g. the target of feincms3's redirects) are one reference named
   after the `GenericForeignKey`, `{"type": "pages.page", "id": 17}`,
