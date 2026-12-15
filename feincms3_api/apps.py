@@ -53,7 +53,10 @@ def check_resources(app_configs=None, **kwargs):
                         checks.Error(
                             f"The admin of {resource.type} has more than one"
                             f" inline for {type_label}.",
-                            hint="The API keys inlines by their model's type.",
+                            hint=(
+                                "The API keys inlines by their model's type: give"
+                                " each variant a proxy model of its own."
+                            ),
                             id="feincms3_api.E003",
                         )
                     )

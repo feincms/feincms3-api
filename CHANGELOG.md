@@ -2,6 +2,13 @@
 
 ## Next version
 
+- New plugins and inline objects start from their form's initial values,
+  as in the admin, instead of the empty instance's: a hidden field with an
+  `initial` (e.g. the variant of a link) was required to be sent.
+- Documented giving each variant of a model a proxy model when an admin
+  offers it in several inlines, and pointed the `feincms3_api.E003` hint
+  there.
+
 ## 0.6 (2026-12-09)
 
 - Generic foreign keys (a content type and an object id, both in the admin

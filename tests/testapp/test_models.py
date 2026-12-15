@@ -5,6 +5,7 @@ from unittest import mock
 from testapp.admin import ChapterAdmin
 from testapp.models import (
     Chapter,
+    ChapterLink,
     ChapterText,
     Email,
     Form,
@@ -264,4 +265,49 @@ class ChaptersTest(WriteTestCase):
                 "delete", f"resources/testapp.chapter/{self.levers.pk}/", etag="*"
             ).status_code,
             204,
+        )
+
+
+class ProxyInlinesTest(WriteTestCase):
+    """Variants of one plugin model in several inlines, a proxy each"""
+
+    def setUp(self):
+        super().setUp()
+        book = Textbook.objects.create(title="Physik")
+        self.chapter = Chapter.objects.create(textbook=book, title="Mechanik")
+        self.path = f"resources/testapp.chapter/{self.chapter.pk}/"
+        for kind, url, ordering in [("link", "/a/", 10), ("practice", "/b/", 20)]:
+            ChapterLink.objects.create(
+                parent=self.chapter,
+                region="main",
+                ordering=ordering,
+                kind=kind,
+                url=url,
+            )
+
+    def test_read(self):
+        content = self.get(self.path).json()["content"]["main"]
+        self.assertEqual(
+            [(item["type"], item["fields"]["url"]) for item in content],
+            [
+                ("testapp.chapterlink", "/a/"),
+                ("testapp.chapterpracticebutton", "/b/"),
+            ],
+        )
+
+    def test_write(self):
+        content = self.get(self.path).json()["content"]["main"]
+        content.append(
+            {"type": "testapp.chapterpracticebutton", "fields": {"url": "/c/"}}
+        )
+        response = self.send(
+            "patch",
+            self.path,
+            {"content": {"main": content}},
+            etag=self.etag(self.path),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            list(ChapterLink.objects.order_by("ordering").values_list("kind", "url")),
+            [("link", "/a/"), ("practice", "/b/"), ("practice", "/c/")],
         )

@@ -248,7 +248,12 @@ class FormAdapter:
             return None, [{"path": path, "message": "Expected an object."}]
         fields, _excluded = self.fields(context)
         by_name = {field.name: field for field in fields}
-        unbound = context.form_class(instance=instance)
+        # New rows start from the form's initial values, as the admin's extra
+        # forms do (a hidden field's ``initial`` sets a plugin's variant),
+        # not from the empty instance's
+        unbound = context.form_class(
+            instance=None if instance is None or instance._state.adding else instance
+        )
         data = current_data(unbound)
         current = (
             self.to_wire(context, instance)

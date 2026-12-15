@@ -337,6 +337,24 @@ class ChapterText(create_plugin_base(Chapter)):
     text = ProseEditorField()
 
 
+class ChapterLink(create_plugin_base(Chapter)):
+    """One model behind several inlines, told apart by ``kind``"""
+
+    class Kind(models.TextChoices):
+        LINK = "link", "link"
+        PRACTICE = "practice", "practice button"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    url = models.CharField(max_length=200)
+
+
+class ChapterPracticeButton(ChapterLink):
+    """The admin's practice button inline, a proxy so the API can key it"""
+
+    class Meta:
+        proxy = True
+
+
 def validate_contact_form(form):
     fields = form.get_formfields_union(plugins=[SimpleField, Rating])
     return [

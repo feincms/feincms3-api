@@ -209,7 +209,9 @@ One object, as `GET /resources/pages.page/17/` returns it:
 - **`type`** is the model's `label_lower`. JSON plugin proxies use the
   proxy's label (`pages.jsonplugin_key_figures`), as autotranslate's
   `--list-fields` does, so each has its own schema; so do feincms3-forms'
-  field proxies (`forms.simplefield_text`).
+  field proxies (`forms.simplefield_text`), and the proxies a project
+  makes for variants of one model in several inlines (see the checks
+  below).
 - **`fields`** are the admin form's fields, in wire format (below).
   `region`, `ordering` and `parent` of plugins never appear: they follow
   from where the plugin is in `content`.
@@ -775,7 +777,12 @@ system check error (`feincms3_api.E002`), so a typo can't quietly expose a
 field. A resource whose model isn't registered with its admin site is one
 too (`feincms3_api.E001`), and so is an admin with two inlines for the same
 model (`feincms3_api.E003`), because plugins and `inlines` are keyed by
-their model's type. The check looks at `ModelAdmin.inlines`, not at what
+their model's type. Such variants get a proxy model each, the admin's
+formset prefixes (`app-chapterlink-2`) aren't an option: they number the
+inlines by position, so reordering them would change the wire format.
+New plugin and inline rows start from the form's initial values, not the
+empty instance's, as the admin's extra forms do, so a hidden field with an
+`initial` still sets the variant. The check looks at `ModelAdmin.inlines`, not at what
 `get_inlines()` returns for a request. `KINDS` entries naming no field, or
 no kind, are errors as well (`feincms3_api.E004`).
 

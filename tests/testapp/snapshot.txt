@@ -40,7 +40,13 @@ testapp.chapter (resource)
   textbook: ref testapp.textbook
   title: text
   position: integer
-  region main: testapp.chaptertext
+  region main: testapp.chaptertext, testapp.chapterlink, testapp.chapterpracticebutton
+testapp.chapterlink (plugin of testapp.chapter)
+  kind: choice
+  url: link
+testapp.chapterpracticebutton (plugin of testapp.chapter)
+  kind: choice
+  url: link
 testapp.chaptertext (plugin of testapp.chapter)
   text: html
 testapp.contact (plugin of testapp.page)

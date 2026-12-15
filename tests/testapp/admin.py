@@ -1,4 +1,5 @@
 from content_editor.admin import ContentEditor, ContentEditorInline, deny_regions
+from django import forms
 from django.contrib import admin
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -114,10 +115,33 @@ class FormAdmin(ConfiguredFormAdmin):
     ]
 
 
+class ChapterLinkInline(ContentEditorInline):
+    """One inline per kind of link: each shows only its kind and creates
+    links of its kind (a hidden field), as variants of one model often do"""
+
+    kind = models.ChapterLink.Kind.LINK
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(kind=self.kind)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "kind":
+            kwargs["widget"] = forms.HiddenInput
+            kwargs["initial"] = self.kind
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+
 @admin.register(models.Chapter)
 class ChapterAdmin(ContentEditor, TreeAdmin):
     list_display = [*TreeAdmin.list_display, "textbook"]
-    inlines = [ContentEditorInline.create(models.ChapterText)]
+    inlines = [
+        ContentEditorInline.create(models.ChapterText),
+        ChapterLinkInline.create(models.ChapterLink),
+        # A proxy, so the API keys it apart from the plain links
+        ChapterLinkInline.create(
+            models.ChapterPracticeButton, kind=models.ChapterLink.Kind.PRACTICE
+        ),
+    ]
 
 
 admin.site.register(models.Textbook)

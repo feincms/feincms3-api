@@ -19,6 +19,9 @@ permissions: it uses the admin. Before registering a model, check that:
   exposed as `inlines`, per type.
 - **No two inlines of an admin use the same model** (`feincms3_api.E003`):
   the API identifies inlines by their model, so it can't tell them apart.
+  Variants of one model, e.g. a link and a button sharing a table, need a
+  proxy model each; see [one model, several
+  inlines](#one-model-several-inlines).
 - **Validation is in the forms**, in `clean()` methods and the model's
   `clean()`, not in the admin's JavaScript. What the admin's forms and
   formsets accept, the API accepts.
@@ -204,6 +207,55 @@ Go through it line by line once:
 - **Is something missing?** Lines like `excluded: color (no codec for
   ColorFormField)` are form fields the API doesn't know. It leaves them out
   instead of guessing; register a codec for them.
+
+## One model, several inlines
+
+Admins sometimes offer one model in several inlines: a link and a
+"practice" button in the same table, told apart by a field which each
+inline sets (often a hidden field with an `initial` value) and filters by
+in `get_queryset()`. The admin keeps the formsets apart by their position
+in `inlines`; the API doesn't, since positions change when someone
+reorders the inlines. Give each variant a proxy model and use it in its
+inline:
+
+```python
+class ChapterLink(create_plugin_base(Chapter)):
+    kind = models.CharField(max_length=20, choices=...)
+    url = models.CharField(max_length=200)
+
+
+class ChapterPracticeButton(ChapterLink):
+    class Meta:
+        proxy = True
+
+
+class ChapterLinkInline(ContentEditorInline):
+    kind = "link"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(kind=self.kind)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "kind":
+            kwargs["widget"] = forms.HiddenInput
+            kwargs["initial"] = self.kind
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+
+class ChapterAdmin(ContentEditor, TreeAdmin):
+    inlines = [
+        ChapterLinkInline.create(ChapterLink),
+        ChapterLinkInline.create(ChapterPracticeButton, kind="practice"),
+    ]
+```
+
+The API then has the types `app.chapterlink` and
+`app.chapterpracticebutton`, each with the rows its inline's queryset
+returns. A new plugin starts from its form's initial values, as in the
+admin, so the hidden field sets the variant without the client sending
+it. The proxies need a migration but no table; the renderer keeps working
+with the concrete model. The querysets must not overlap, otherwise a row is
+shown under several types; rows no inline shows are counted in a warning.
 
 ## Admin behaviour to keep in mind
 
