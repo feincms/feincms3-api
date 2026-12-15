@@ -2,6 +2,8 @@
 
 ## Next version
 
+## 0.7 (2026-12-15)
+
 - New plugins and inline objects start from their form's initial values,
   as in the admin, instead of the empty instance's: a hidden field with an
   `initial` (e.g. the variant of a link) was required to be sent.
